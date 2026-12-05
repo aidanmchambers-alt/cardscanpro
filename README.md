@@ -1,1 +1,1 @@
-# Card scan pro
+# Cardscan Pro
