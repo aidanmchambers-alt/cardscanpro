@@ -1,0 +1,100 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>CardScan-Pro | Card Scanner</title>
+<style>
+:root{--bg:#0b1020;--panel:#151d32;--panel2:#1c2944;--text:#f4f7ff;--muted:#aab6cf;--accent:#54d6a0;--line:#2c3b59}
+*{box-sizing:border-box}body{margin:0;background:linear-gradient(145deg,#0b1020,#101a30);color:var(--text);font:16px/1.45 system-ui,-apple-system,Segoe UI,Roboto,sans-serif}
+main{max-width:850px;margin:auto;padding:24px 16px 48px}.brand{display:flex;align-items:center;gap:12px;margin-bottom:24px}.logo{width:46px;height:46px;border-radius:14px;background:var(--accent);color:#082016;display:grid;place-items:center;font-size:24px;font-weight:900}.brand h1{font-size:23px;margin:0}.brand p{margin:2px 0 0;color:var(--muted);font-size:13px}
+.card{background:var(--panel);border:1px solid var(--line);border-radius:18px;padding:20px;margin:14px 0;box-shadow:0 12px 35px #0003}
+h2{font-size:19px;margin:0 0 8px}.sub{color:var(--muted);margin:0 0 16px;font-size:14px}
+label{display:block;font-size:13px;color:#cbd5e8;margin:12px 0 6px}
+select,input,textarea{width:100%;padding:12px 13px;border-radius:11px;border:1px solid var(--line);background:#0e172a;color:var(--text);font:inherit}
+button,.upload{border:0;border-radius:12px;padding:13px 16px;font:700 15px system-ui;cursor:pointer}
+.primary{background:var(--accent);color:#082016}.secondary{background:var(--panel2);color:var(--text);border:1px solid var(--line)}
+.actions{display:flex;gap:10px;flex-wrap:wrap;margin-top:14px}.actions button,.actions label{flex:1;text-align:center;min-width:140px;margin:0}
+.preview{width:100%;max-height:380px;object-fit:contain;background:#080d18;border:1px dashed #405171;border-radius:14px;margin-top:14px;display:none}
+#camera{width:100%;max-height:380px;background:#080d18;border-radius:14px;display:none;margin-top:14px}
+.grid{display:grid;grid-template-columns:1fr 1fr;gap:12px}
+.result{background:#0e172a;border:1px solid var(--line);border-radius:14px;padding:14px;margin-top:16px}
+.notice{font-size:12px;color:var(--muted);margin-top:12px}
+@media(max-width:560px){.grid{grid-template-columns:1fr}.card{padding:16px}}
+</style>
+</head>
+<body>
+<main>
+ <header class="brand"><div class="logo">C</div><div><h1>CardScan-Pro</h1><p>Sports & Pokémon card scanner</p></div></header>
+ <section class="card">
+  <h2>Scan a card</h2>
+  <p class="sub">Take a picture with your phone camera or choose a card photo.</p>
+  <label for="category">Card category</label>
+  <select id="category">
+   <option>Baseball</option><option>Football</option><option>Soccer</option><option>Basketball</option><option>Pokémon</option><option>Hockey</option><option>Other sports</option><option>Other trading cards</option>
+  </select>
+  <div class="actions">
+   <button class="primary" id="startCamera">Open Camera</button>
+   <label class="upload secondary" for="fileInput">Choose Photo</label>
+   <input id="fileInput" type="file" accept="image/*" capture="environment" hidden>
+  </div>
+  <video id="camera" autoplay playsinline></video>
+  <img id="preview" class="preview" alt="Card photo preview">
+  <div class="actions" id="cameraActions" hidden>
+   <button class="primary" id="takePhoto">Take Photo</button>
+   <button class="secondary" id="stopCamera">Close Camera</button>
+  </div>
+  <p class="notice">Camera access works on a secure website (HTTPS) and requires your permission.</p>
+ </section>
+ <section class="card">
+  <h2>Card details</h2>
+  <p class="sub">Add or correct the details after taking the picture.</p>
+  <div class="grid">
+   <div><label for="player">Player / Pokémon name</label><input id="player" placeholder="e.g. Aaron Judge or Pikachu"></div>
+   <div><label for="year">Year</label><input id="year" placeholder="e.g. 2024"></div>
+   <div><label for="brand">Brand / Set</label><input id="brand" placeholder="e.g. Topps, Panini, Scarlet & Violet"></div>
+   <div><label for="number">Card number</label><input id="number" placeholder="e.g. #US100"></div>
+   <div><label for="condition">Condition</label><select id="condition"><option>Not sure</option><option>Near Mint</option><option>Excellent</option><option>Very Good</option><option>Good</option><option>Played</option><option>Damaged</option></select></div>
+   <div><label for="variant">Parallel / special version</label><input id="variant" placeholder="e.g. Rookie, Holo, Refractor"></div>
+  </div>
+  <label for="notes">Extra notes</label><textarea id="notes" rows="2" placeholder="Anything else about this card"></textarea>
+  <div class="actions"><button class="primary" id="saveCard">Save Card Details</button><button class="secondary" id="clearForm">Clear</button></div>
+  <div class="result" id="result" aria-live="polite" hidden></div>
+  <p class="notice">This starter file previews and records card details locally in this page. Automatic card identification and reliable market-value pricing need a connected card database/API; no price is guessed.</p>
+ </section>
+</main>
+<script>
+const $=id=>document.getElementById(id);
+let stream=null, photoData='';
+function showPhoto(src){$('preview').src=src;$('preview').style.display='block';}
+$('fileInput').addEventListener('change',e=>{
+ const f=e.target.files[0];if(!f)return;
+ const reader=new FileReader();reader.onload=()=>{photoData=reader.result;showPhoto(photoData);};reader.readAsDataURL(f);
+});
+$('startCamera').onclick=async()=>{
+ try{
+  stream=await navigator.mediaDevices.getUserMedia({video:{facingMode:{ideal:'environment'}},audio:false});
+  $('camera').srcObject=stream;$('camera').style.display='block';$('cameraActions').hidden=false;
+ }catch(err){alert('Camera could not open. Please allow camera access or use Choose Photo.');}
+};
+$('takePhoto').onclick=()=>{
+ const v=$('camera'),c=document.createElement('canvas');c.width=v.videoWidth;c.height=v.videoHeight;
+ c.getContext('2d').drawImage(v,0,0);photoData=c.toDataURL('image/jpeg',.9);showPhoto(photoData);closeCamera();
+};
+function closeCamera(){if(stream){stream.getTracks().forEach(t=>t.stop());stream=null;}$('camera').style.display='none';$('cameraActions').hidden=true;}
+$('stopCamera').onclick=closeCamera;
+$('saveCard').onclick=()=>{
+ const fields=['category','player','year','brand','number','condition','variant','notes'];
+ const data=Object.fromEntries(fields.map(k=>[k,$(k).value.trim()]));
+ if(!data.player){alert('Please enter the player or Pokémon name first.');$('player').focus();return;}
+ const cards=JSON.parse(localStorage.getItem('cardscanpro_cards')||'[]');
+ cards.unshift({...data,photo:photoData,savedAt:new Date().toISOString()});
+ localStorage.setItem('cardscanpro_cards',JSON.stringify(cards));
+ $('result').hidden=false;
+ $('result').innerHTML='<strong>Card details saved on this device.</strong><br>'+escapeHtml(data.category)+' · '+escapeHtml(data.player)+'<br><span style="color:#aab6cf">Saved cards on this device: '+cards.length+'</span>';
+};
+function escapeHtml(s){return s.replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));}
+$('clearForm').onclick=()=>{['player','year','brand','number','variant','notes'].forEach(k=>$(k).value='');$('condition').selectedIndex=0;$('preview').style.display='none';$('fileInput').value='';photoData='';$('result').hidden=true;};
+</script>
+</body>
+</html>
